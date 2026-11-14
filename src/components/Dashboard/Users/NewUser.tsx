@@ -1348,9 +1348,9 @@ const NewUser: React.FC<{ mode: "new" | "edit" | "view" }> = ({ mode }) => {
       //   }
       //   break;
       case "mobile":
-        // Astrologer updates may omit mobile (email-only accounts).
+        // Optional when email is present (email-only / admin edit accounts).
         if (!value.trim()) {
-          if (formData.user_type !== "Astrologer") {
+          if (!formData.email.trim()) {
             error = "Mobile number is required";
           }
         } else {
@@ -1404,8 +1404,12 @@ const NewUser: React.FC<{ mode: "new" | "edit" | "view" }> = ({ mode }) => {
       const error = validateField(field, value);
       setErrors((prev) => {
         const next = { ...prev, [field]: error };
-        // Clearing mobile required when promoting to Astrologer.
-        if (field === "user_type" && value === "Astrologer" && !formData.mobile.trim()) {
+        // Clear stale mobile-required error when email covers identity.
+        if (
+          (field === "email" || field === "user_type") &&
+          (field === "email" ? value.trim() : formData.email.trim()) &&
+          !formData.mobile.trim()
+        ) {
           next.mobile = "";
         }
         return next;
@@ -1986,7 +1990,7 @@ const NewUser: React.FC<{ mode: "new" | "edit" | "view" }> = ({ mode }) => {
                     {/* Mobile Number Input */}
                     <TextField
                       label={
-                        formData.user_type === "Astrologer"
+                        formData.email.trim()
                           ? "Mobile Number"
                           : "Mobile Number *"
                       }
