@@ -1348,8 +1348,11 @@ const NewUser: React.FC<{ mode: "new" | "edit" | "view" }> = ({ mode }) => {
       //   }
       //   break;
       case "mobile":
+        // Optional when email is present (email-only / admin edit accounts).
         if (!value.trim()) {
-          error = "Mobile number is required";
+          if (!formData.email.trim()) {
+            error = "Mobile number is required";
+          }
         } else {
           const selectedCountry = countriesList.find(
             (country: any) => country.dial_code === formData.country_code
@@ -1399,10 +1402,18 @@ const NewUser: React.FC<{ mode: "new" | "edit" | "view" }> = ({ mode }) => {
     }));
     if (typeof value === "string") {
       const error = validateField(field, value);
-      setErrors((prev) => ({
-        ...prev,
-        [field]: error,
-      }));
+      setErrors((prev) => {
+        const next = { ...prev, [field]: error };
+        // Clear stale mobile-required error when email covers identity.
+        if (
+          (field === "email" || field === "user_type") &&
+          (field === "email" ? value.trim() : formData.email.trim()) &&
+          !formData.mobile.trim()
+        ) {
+          next.mobile = "";
+        }
+        return next;
+      });
     } else {
       setErrors((prev) => ({ ...prev, [field]: "" }));
     }
@@ -1463,31 +1474,36 @@ const NewUser: React.FC<{ mode: "new" | "edit" | "view" }> = ({ mode }) => {
     setIsLoading(true);
     try {
       const cleanedCountryCode = formData.country_code.replace(/^\+/, "");
+      const payload: Record<string, unknown> = {
+        first_name: formData.first_name,
+        last_name: formData.last_name,
+        preferred_location: formData.preferredLocation,
+        email: formData.email,
+        country_code: cleanedCountryCode,
+        birth_location: formData.placeOfBirth,
+        date_of_birth: formData.dateOfBirth?.toISOString().split("T")[0],
+        time_of_birth: formData.timeOfBirth
+          ? formData.timeOfBirth.toTimeString().slice(0, 5) // Extracts "HH:mm"
+          : null,
+        rashi: formData.rashi,
+        nakshatra: formData.nakshatra,
+        status: formData.status.toLowerCase(),
+        user_type: formData.user_type.toLowerCase(),
+        has_used_android: formData.has_used_android,
+        has_used_web: formData.has_used_web,
+      };
+      // Do not send empty mobile on edit — preserves existing number when
+      // promoting to Astrologer without re-entering mobile.
+      if (formData.mobile.trim()) {
+        payload.mobile_number = formData.mobile;
+      } else if (mode !== "edit") {
+        payload.mobile_number = formData.mobile;
+      }
       await callAPI({
         endpoint:
           mode === "edit" ? `api/admin/users/${userId}` : "api/admin/users",
         method: mode === "edit" ? "put" : "post",
-        data: {
-          first_name: formData.first_name,
-          last_name: formData.last_name,
-          preferred_location: formData.preferredLocation,
-          email: formData.email,
-          country_code: cleanedCountryCode,
-          mobile_number: formData.mobile,
-          // mobile_number: `${formData.country_code}${formData.mobile}`, // Combine country code and mobile number
-          birth_location: formData.placeOfBirth,
-          date_of_birth: formData.dateOfBirth?.toISOString().split("T")[0],
-          // time_of_birth: formData.timeOfBirth?.toTimeString().slice(0, 5),
-          time_of_birth: formData.timeOfBirth
-            ? formData.timeOfBirth.toTimeString().slice(0, 5) // Extracts "HH:mm"
-            : null,
-          rashi: formData.rashi,
-          nakshatra: formData.nakshatra,
-          status: formData.status.toLowerCase(),
-          user_type: formData.user_type.toLowerCase(),
-          has_used_android: formData.has_used_android,
-          has_used_web: formData.has_used_web,
-        },
+        data: payload,
       });
       setSnackbar({
         open: true,
@@ -1973,7 +1989,11 @@ const NewUser: React.FC<{ mode: "new" | "edit" | "view" }> = ({ mode }) => {
 
                     {/* Mobile Number Input */}
                     <TextField
-                      label="Mobile Number *"
+                      label={
+                        formData.email.trim()
+                          ? "Mobile Number"
+                          : "Mobile Number *"
+                      }
                       fullWidth
                       size="small"
                       value={formData.mobile}
