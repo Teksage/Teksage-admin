@@ -43,23 +43,22 @@ const PlaceAutocomplete = ({
     []
   );
 
-  // Handle blur to clear input if no suggestion is selected
+  // Revert uncommitted free text; keep the last selected/form value.
   const handleBlur = () => {
-    // Check if the current inputValue matches any option's label or mainText
+    if (inputValue === value) return;
+
     const isValidOption = options.some(
       (option) => option.label === inputValue || option.mainText === inputValue
     );
+    if (isValidOption) return;
 
-    // If the inputValue doesn't match any suggestion, clear it
-    if (!isValidOption && inputValue) {
-      setInputValue("");
-      onChange("");
-    }
+    setInputValue(value);
   };
 
   return (
     <Autocomplete
       freeSolo
+      disabled={disabled}
       options={options}
       getOptionLabel={(option) =>
         typeof option === "string" ? option : option.label
@@ -67,20 +66,20 @@ const PlaceAutocomplete = ({
       componentsProps={{
         paper: {
           sx: {
-            fontFamily: 'Urbanist',
-            fontSize: '0.9rem',
+            fontFamily: "Urbanist",
+            fontSize: "0.9rem",
           },
         },
-      }}      
+      }}
       filterOptions={(x) => x}
       inputValue={inputValue}
-      onInputChange={(e, newInputValue) => {
-        console.log(e);
+      onInputChange={(_e, newInputValue, reason) => {
         setInputValue(newInputValue);
-        fetchSuggestionsDebounced(newInputValue);
+        if (reason === "input") {
+          fetchSuggestionsDebounced(newInputValue);
+        }
       }}
-      onChange={(e, newValue) => {
-        console.log(e);
+      onChange={(_e, newValue) => {
         if (typeof newValue === "string") {
           setInputValue(newValue);
           onChange(newValue);
@@ -98,25 +97,25 @@ const PlaceAutocomplete = ({
           label={label}
           error={error}
           helperText={helperText}
-          disabled={disabled}
           size="small"
-          onBlur={handleBlur} // Add onBlur handler
+          onBlur={handleBlur}
           InputLabelProps={{
             sx: {
               fontSize: "0.95rem",
-              fontFamily: "Urbanist"
-              // fontWeight: 600,
-              // color: "#455a64",
+              fontFamily: "Urbanist",
             },
           }}
           InputProps={{
             ...params.InputProps,
-            sx: { fontSize: "0.9rem", borderRadius: "6px", fontFamily: "Urbanist" },
+            sx: {
+              fontSize: "0.9rem",
+              borderRadius: "6px",
+              fontFamily: "Urbanist",
+            },
           }}
           sx={{
             "& .MuiInputLabel-root": {
               fontFamily: "Urbanist",
-              // fontWeight: 600,
               fontSize: "0.9rem",
             },
             "& .MuiOutlinedInput-root": {
