@@ -282,6 +282,14 @@ export const fetchPlaceSuggestions = async (inputText: string) => {
     return cached.data;
   }
 
+  const apiKey = import.meta.env.VITE_GOOGLE_API_KEY;
+  if (!apiKey) {
+    console.error(
+      "Missing VITE_GOOGLE_API_KEY — Preferred Location / Place of Birth autocomplete cannot load suggestions."
+    );
+    return [];
+  }
+
   try {
     const response = await axios.post(
       "https://places.googleapis.com/v1/places:autocomplete",
@@ -291,7 +299,7 @@ export const fetchPlaceSuggestions = async (inputText: string) => {
       {
         headers: {
           "Content-Type": "application/json",
-          "X-Goog-Api-Key": import.meta.env.VITE_GOOGLE_API_KEY,
+          "X-Goog-Api-Key": apiKey,
           "X-Goog-FieldMask": "*",
         },
       }
