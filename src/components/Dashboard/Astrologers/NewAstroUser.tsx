@@ -1092,10 +1092,18 @@ const NewAstroUser: React.FC<Props> = ({ mode }) => {
             mobile_number: data.user.mobile_number || "",
             status: data.status === "inactive" ? "Inactive" : "Active",
             astrologer_profile_info: data.astrologer_profile_info || "",
-            experience: data.experience || "",
-            local_consulting_fee: data.local_consulting_fee?.toString() || "",
+            experience:
+              data.experience != null && data.experience !== ""
+                ? String(data.experience)
+                : "",
+            local_consulting_fee:
+              data.local_consulting_fee != null
+                ? String(data.local_consulting_fee)
+                : "",
             foreign_consulting_fee:
-              data.foreign_consulting_fee?.toString() || "",
+              data.foreign_consulting_fee != null
+                ? String(data.foreign_consulting_fee)
+                : "",
             picture: data.picture || null,
             languages: data.languages || [],
             expertise:
@@ -1154,10 +1162,10 @@ const NewAstroUser: React.FC<Props> = ({ mode }) => {
   const validateField = (field: keyof AstroFormData, value: any) => {
     let error = "";
 
-    // In edit mode, only validate first_name, last_name, email, and mobile_number
+    // In edit mode, only validate first_name, last_name, and email
     if (
       mode === "edit" &&
-      !["first_name", "last_name", "email", "mobile_number"].includes(field)
+      !["first_name", "last_name", "email"].includes(field)
     ) {
       return error;
     }
@@ -1203,14 +1211,7 @@ const NewAstroUser: React.FC<Props> = ({ mode }) => {
         }
         break;
       case "mobile_number":
-        if (mode === "edit") {
-          if (!value) {
-            error = "This field is required";
-          } 
-          // else if (!/^\d{10}$/.test(value)) {
-          //   error = "Please enter a valid 10-digit mobile number";
-          // }
-        }
+        // Optional for astrologers (email-only accounts).
         break;
       case "languages":
         if (!Array.isArray(value) || value.length === 0) {
@@ -1253,7 +1254,6 @@ const NewAstroUser: React.FC<Props> = ({ mode }) => {
       "first_name",
       "last_name",
       "email",
-      "mobile_number",
       ...(mode === "new"
         ? ([
             "experience",
@@ -1419,7 +1419,10 @@ const NewAstroUser: React.FC<Props> = ({ mode }) => {
       payload.append("first_name", formData.first_name);
       payload.append("last_name", formData.last_name);
       payload.append("email", formData.email);
-      payload.append("mobile_number", formData.mobile_number);
+      // Omit empty mobile so edit does not wipe an existing number.
+      if (formData.mobile_number?.trim()) {
+        payload.append("mobile_number", formData.mobile_number.trim());
+      }
       payload.append("status", formData.status.toLowerCase());
       payload.append(
         "astrologer_profile_info",
@@ -1429,9 +1432,22 @@ const NewAstroUser: React.FC<Props> = ({ mode }) => {
       if (formData.user_id !== null) {
         payload.append("user_id", formData.user_id.toString());
       }
-      payload.append("experience", formData.experience);
-      payload.append("local_consulting_fee", formData.local_consulting_fee);
-      payload.append("foreign_consulting_fee", formData.foreign_consulting_fee);
+      const experience = String(formData.experience ?? "").trim();
+      if (experience !== "") {
+        payload.append("experience", experience);
+      }
+      const localFee = String(formData.local_consulting_fee ?? "")
+        .replace(/,/g, "")
+        .trim();
+      if (localFee !== "") {
+        payload.append("local_consulting_fee", localFee);
+      }
+      const foreignFee = String(formData.foreign_consulting_fee ?? "")
+        .replace(/,/g, "")
+        .trim();
+      if (foreignFee !== "") {
+        payload.append("foreign_consulting_fee", foreignFee);
+      }
 
       formData.languages.forEach((lang) =>
         payload.append("languages[]", lang.toLowerCase())

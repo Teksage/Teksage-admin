@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import GenericTable from "../../Elements/Table/Table";
 import { TableColumn } from "../../Elements/Table/types";
-import { Chip, Alert } from "@mui/material";
+import { Chip, Alert, Tooltip } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { callAPI, fetchFilterValues } from "../../../api/crudFactory";
 
@@ -20,6 +20,10 @@ interface UserData {
   last_login_at: string | null;
   auto_pay_status?: string | null;
   cancel_reason?: string | null;
+  family_member?: string;
+  has_family?: string;
+  family_count?: number;
+  family_members?: Array<{ id: number; name: string; relationship?: string }>;
 }
 
 const Users: React.FC = () => {
@@ -54,6 +58,8 @@ const Users: React.FC = () => {
           params[field] = value === "Incomplete users" ? "true" : "false";
         } else if (field === "usage_channel") {
           params[field] = value.toLowerCase();
+        } else if (field === "has_family") {
+          params[field] = value === "With family members" ? "true" : "false";
         } else {
           params[field] = value.trim();
         }
@@ -98,6 +104,30 @@ const Users: React.FC = () => {
     }
 
     try {
+      const searchFamily = async (): Promise<string[]> => {
+        try {
+          const res = await callAPI({
+            endpoint: "api/admin/family-members/search",
+            method: "get",
+            params: { q: searchValue.trim() },
+          });
+          return Array.isArray(res?.data?.data) ? res.data.data : [];
+        } catch {
+          return [];
+        }
+      };
+      if (field === "family_member") {
+        return await searchFamily();
+      }
+      if (field === "first_name") {
+        // Name filter also suggests family member names; the backend maps
+        // them to the account that owns the member.
+        const [own, family] = await Promise.all([
+          fetchFilterValues("user", "first_name", searchValue).catch(() => []),
+          searchFamily(),
+        ]);
+        return Array.from(new Set([...(own || []), ...family]));
+      }
       const uniqueValues = await fetchFilterValues(
         "user",
         field as string,
@@ -120,6 +150,41 @@ const Users: React.FC = () => {
       label: "Name",
       filterable: true,
       width: "200px",
+    },
+    {
+      id: "family_member",
+      label: "Family",
+      filterable: true,
+      width: "120px",
+      render: (_value: any, row: UserData) => {
+        const count = row.family_count ?? 0;
+        if (!count) return "—";
+        const names = (row.family_members ?? [])
+          .map((m) => (m.relationship ? `${m.name} (${m.relationship})` : m.name))
+          .join(", ");
+        return (
+          <Tooltip title={names} arrow>
+            <Chip
+              label={`+${count} member${count > 1 ? "s" : ""}`}
+              color="success"
+              variant="outlined"
+              size="small"
+              clickable
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/dashboard/users/view/${row.id}`);
+              }}
+            />
+          </Tooltip>
+        );
+      },
+    },
+    {
+      id: "has_family",
+      label: "Family Members",
+      filterable: true,
+      filterOnly: true,
+      filterOptions: ["With family members", "Without family members"],
     },
     {
       id: "email",

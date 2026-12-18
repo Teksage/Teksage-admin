@@ -175,6 +175,20 @@ const ConsultationView: React.FC<{ mode: "view" }> = () => {
                   value={consultationData.astrologer_name}
                 />
               </Grid>
+              {consultationData.family_member_name ? (
+                <Grid item xs={12} md={6}>
+                  <InfoItem
+                    label="Family member"
+                    value={consultationData.family_member_name}
+                  />
+                </Grid>
+              ) : null}
+              <Grid item xs={12} md={6}>
+                <InfoItem
+                  label="Invite email"
+                  value={consultationData.invite_email || "—"}
+                />
+              </Grid>
               <Grid item xs={12} md={6}>
                 <InfoItem label="Category" value={capitalizeCommaSeparated(consultationData.category?.join(", "))} />
               </Grid>

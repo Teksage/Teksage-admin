@@ -127,6 +127,8 @@ interface ConsultationData {
   // };
   astrologer_first_name: string;
   astrologer_last_name: string;
+  family_member_name?: string | null;
+  family_member_relationship?: string | null;
 }
 
 // const InfoItem = React.memo<{
@@ -157,6 +159,21 @@ const UserView: React.FC<{ mode: "view" }> = () => {
   const [consultationData, setConsultationData] = useState<
     ConsultationData[] | null
   >(null);
+  const [familyMembers, setFamilyMembers] = useState<
+    Array<{
+      id: number;
+      first_name?: string;
+      last_name?: string;
+      display_name?: string;
+      relationship?: string;
+      customer_id?: number | null;
+      family_status?: string | null;
+      date_of_birth?: string | null;
+      time_of_birth?: string | null;
+      place_of_birth?: string | null;
+      preferred_location?: string | null;
+    }>
+  >([]);
   const [loading, setLoading] = useState(true);
 
   const fetchUser = useCallback(async () => {
@@ -170,10 +187,20 @@ const UserView: React.FC<{ mode: "view" }> = () => {
       setUserData(res?.data || null);
       setSubscriptionData(res?.data?.subscription || null);
       setConsultationData(res?.data?.events || null);
+      try {
+        const familyRes = await callAPI({
+          endpoint: `api/admin/users/${userId}/family`,
+          method: "get",
+        });
+        setFamilyMembers(Array.isArray(familyRes?.data) ? familyRes.data : []);
+      } catch {
+        setFamilyMembers([]);
+      }
     } catch (err: any) {
       setUserData(null);
       setSubscriptionData(null);
       setConsultationData(null);
+      setFamilyMembers([]);
     } finally {
       setLoading(false);
     }
@@ -310,6 +337,84 @@ const UserView: React.FC<{ mode: "view" }> = () => {
                     Edit Profile
                   </Button>
                 </Box>
+              )}
+            </Card>
+          </Grid>
+
+          <Grid item xs={12}>
+            <Card
+              sx={{
+                p: 2.5,
+                borderRadius: 3,
+                backgroundColor: "#fff",
+                border: "1px solid #e0e0e0",
+              }}
+            >
+              <Typography
+                variant="h6"
+                style={{ fontFamily: "Urbanist", fontWeight: 800 }}
+                sx={{ mb: 1.5, color: "#1a237e" }}
+              >
+                Family members
+              </Typography>
+              {loading ? (
+                <Skeleton height={48} />
+              ) : familyMembers.length === 0 ? (
+                <Typography
+                  style={{ fontFamily: "Urbanist" }}
+                  sx={{ color: "text.secondary" }}
+                >
+                  No family members
+                </Typography>
+              ) : (
+                <Grid container spacing={2}>
+                  {familyMembers.map((m) => (
+                    <Grid item xs={12} sm={6} md={4} key={m.id}>
+                      <Box
+                        sx={{
+                          p: 2,
+                          borderRadius: 2,
+                          border: "1px solid #c8e6c9",
+                          backgroundColor: "#f4fbf4",
+                          height: "100%",
+                        }}
+                      >
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+                          <PersonIcon sx={{ color: "#2e7d32" }} />
+                          <Typography style={{ fontFamily: "Urbanist", fontWeight: 800 }}>
+                            {m.display_name ||
+                              `${m.first_name || ""} ${m.last_name || ""}`.trim() ||
+                              "Member"}
+                          </Typography>
+                          {m.relationship ? (
+                            <Chip
+                              label={capitalizeFirstLetter(m.relationship)}
+                              size="small"
+                              color="success"
+                              variant="outlined"
+                              sx={{ fontFamily: "Urbanist" }}
+                            />
+                          ) : null}
+                        </Box>
+                        {[
+                          ["Date of birth", m.date_of_birth],
+                          ["Time of birth", m.time_of_birth],
+                          ["Place of birth", m.place_of_birth],
+                          ["Current location", m.preferred_location],
+                        ].map(([label, value]) => (
+                          <Typography
+                            key={label as string}
+                            variant="body2"
+                            style={{ fontFamily: "Urbanist" }}
+                            sx={{ color: "text.secondary" }}
+                          >
+                            <strong>{label}:</strong> {value || "—"}
+                          </Typography>
+                        ))}
+                      </Box>
+                    </Grid>
+                  ))}
+                </Grid>
               )}
             </Card>
           </Grid>
@@ -984,6 +1089,29 @@ const ConsultationDetails = React.memo<{
               </Box>
             </Typography>
             <Divider sx={{ my: 1 }} />
+            <Box sx={{ mb: 1 }}>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                style={{ fontFamily: "Urbanist", fontWeight: 500 }}
+              >
+                <strong>Booked for:</strong>{" "}
+                {consultation.family_member_name ? (
+                  <Chip
+                    size="small"
+                    color="success"
+                    label={`${consultation.family_member_name}${
+                      consultation.family_member_relationship
+                        ? ` (${capitalizeFirstLetter(consultation.family_member_relationship)})`
+                        : ""
+                    }`}
+                    sx={{ fontFamily: "Urbanist", fontWeight: 600 }}
+                  />
+                ) : (
+                  `${capitalizeFirstLetter(fullName)} (Self)`
+                )}
+              </Typography>
+            </Box>
             <Box sx={{ mb: 1 }}>
               <Typography
                 variant="body2"
